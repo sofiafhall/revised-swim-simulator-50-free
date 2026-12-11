@@ -31,3 +31,8 @@ print("nulls:", df[["Swimmer ID", "Year_Num", "secs"]].isna().sum().sum())
 print("duplicate swimmer years:", df.duplicated(["Swimmer ID", "Year_Num"]).sum())
 
 print(df.groupby("Swimmer ID").size().value_counts())
+
+conn = sqlite3.connect("swim.db")
+df.to_sql("results", conn, if_exists="replace")
+
+print(pd.read_sql("SELECT COUNT(*) FROM results", conn))
