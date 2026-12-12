@@ -18,7 +18,6 @@ assert parse_time("21.15") == 21.15
 women = pd.read_csv("data/women.csv")
 men = pd.read_csv("data/men.csv")
 df = pd.concat([women, men], ignore_index=True)
-print(df.shape)
 
 df["Year_Num"] = df["Year_Num"].str.replace("Year ", "").astype(int)
 assert set(df["Year_Num"]) == {1, 2, 3, 4}
@@ -27,40 +26,34 @@ assert set(df["Year_Num"]) == {1, 2, 3, 4}
 df["secs"] = df["Best_Time"].map(parse_time)
 
 mismatches = (df["secs"] - df["Best_Time_Sec"]).abs().gt(0.001).sum()
-print("parse mismatches:", mismatches)
+assert mismatches == 0
 
-print("nulls:", df[["Swimmer ID", "Year_Num", "secs"]].isna().sum().sum())
+assert df[["Swimmer ID", "Year_Num", "secs"]].isna().sum().sum() == 0
+assert df.duplicated(["Swimmer ID", "Year_Num"]).sum() == 0
 
-print("duplicate swimmer years:", df.duplicated(["Swimmer ID", "Year_Num"]).sum())
-
-print(df.groupby("Swimmer ID").size().value_counts())
+assert (df.groupby("Swimmer ID").size() == 4).all()
 
 conn = sqlite3.connect("swim.db")
 
 df.to_sql("results", conn, if_exists="replace")
 
-print(pd.read_sql("SELECT COUNT(*) FROM results", conn))
-
 query = """
 SELECT
     "Swimmer ID",
     Gender,
+    Name,
     MAX(CASE WHEN Year_Num = 1 THEN secs END) As y1,
     MAX(CASE WHEN Year_Num = 2 THEN secs END) As y2,
     MAX(CASE WHEN Year_Num = 3 THEN secs END) As y3,
     MAX(CASE WHEN Year_Num = 4 THEN secs END) As y4
 FROM results
-GROUP BY "Swimmer ID", Gender
+GROUP BY "Swimmer ID", Gender, Name
 ORDER BY Gender, "Swimmer ID"
 """
 
 history = pd.read_sql(query, conn)
-print(history.shape)
-print(history.head())
 
 history["drop4"] = history["y4"] - history["y1"]
-
-print(history.groupby("Gender")["drop4"].agg(["mean", lambda s: (s < 0).sum()]))
 
 changes = []
 for Year_Num, row in history.iterrows():
@@ -69,7 +62,6 @@ for Year_Num, row in history.iterrows():
 
 changes = np.array(changes)
 mu, sigma = changes.mean(), changes.std()
-print(f"pct change: mean {mu:.4f}, sd {sigma:.4f}, n {len(changes)}")
 
 rng = np.random.default_rng(42)
 
@@ -77,8 +69,6 @@ def predict(last_time, n=10000):
     pct = rng.normal(mu, sigma, n)        # 10,000 random % changes
     sims = last_time * (1 + pct)          # apply each to the swimmer's last time
     return np.percentile(sims, [10, 50, 90])
-
-print(predict(21.50))
 
 train = []
 for _, row in history.iterrows():
@@ -96,6 +86,3 @@ for _, row in history.iterrows():
     widths.append(hi - lo)
     if lo <= row["y4"] <= hi:
         inside += 1
-
-print(f"validation: {inside}/{len(history)} inside 10-90% band "
-    f"({100*inside/len(history):.0f}%) median band width {np.median(widths):.2f}s")
