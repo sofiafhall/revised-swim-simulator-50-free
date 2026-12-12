@@ -61,3 +61,41 @@ print(history.head())
 history["drop4"] = history["y4"] - history["y1"]
 
 print(history.groupby("Gender")["drop4"].agg(["mean", lambda s: (s < 0).sum()]))
+
+changes = []
+for Year_Num, row in history.iterrows():
+    for a, b in [("y1", "y2"), ("y2", "y3"), ("y3", "y4")]:
+        changes.append(row[b] / row[a] - 1)
+
+changes = np.array(changes)
+mu, sigma = changes.mean(), changes.std()
+print(f"pct change: mean {mu:.4f}, sd {sigma:.4f}, n {len(changes)}")
+
+rng = np.random.default_rng(42)
+
+def predict(last_time, n=10000):
+    pct = rng.normal(mu, sigma, n)        # 10,000 random % changes
+    sims = last_time * (1 + pct)          # apply each to the swimmer's last time
+    return np.percentile(sims, [10, 50, 90])
+
+print(predict(21.50))
+
+train = []
+for _, row in history.iterrows():
+    for a, b in [("y1", "y2"), ("y2", "y3")]:
+        train.append(row[b] / row[a] - 1)
+train = np.array(train)
+mu_t, sigma_t = train.mean(), train.std()
+
+inside = 0
+widths = []
+for _, row in history.iterrows():
+    pct = rng.normal(mu_t, sigma_t, 10000)
+    sims = row["y3"] * (1 + pct)
+    lo, hi = np.percentile(sims, [10, 90])
+    widths.append(hi - lo)
+    if lo <= row["y4"] <= hi:
+        inside += 1
+
+print(f"validation: {inside}/{len(history)} inside 10-90% band "
+    f"({100*inside/len(history):.0f}%) median band width {np.median(widths):.2f}s")
