@@ -86,3 +86,32 @@ for _, row in history.iterrows():
     widths.append(hi - lo)
     if lo <= row["y4"] <= hi:
         inside += 1
+
+n_swimmers = len(history)
+per_gender = n_swimmers // 2
+
+print("=" * 60)
+print("        50 FREE SWIM TIME PREDICTOR")
+print("=" * 60)
+print(f"Trained on {n_swimmers} NCAA Division I swimmers — the top {per_gender} women")
+print(f"and top {per_gender} men in the 50-yard freestyle — using each swimmer's")
+print(f"best time over the past 4 seasons ({len(df)} results).")
+print(f"Validated with: {100*inside/n_swimmers:.0f}% of real fourth year times")
+print("landed inside the predicted range.\n")
+
+for g, label in [("F", "TOP 5 WOMEN"), ("M", "TOP 5 MEN")]:
+    top = history[history["Gender"] == g].nsmallest(5, "y4")
+    print(label + " (fastest Year 4)")
+    for _, r in top.iterrows():
+        print(f"  {r['Name']:<28} {r['y1']:.2f}  {r['y2']:.2f}  {r['y3']:.2f}  {r['y4']:.2f}")
+    print()
+
+print("Enter your best 50 free each season (seconds and hundreths, e.g. 24.85)")
+y1 = parse_time(input("  Year 1: "))
+y2 = parse_time(input("  Year 2: "))
+y3 = parse_time(input("  Year 3: "))
+
+my_mu = np.mean([y2 / y1 - 1, y3 / y2 - 1])
+sims = y3 * (1 + rng.normal(my_mu, sigma, 10000))
+lo, mid, hi = np.percentile(sims, [10, 50, 90])
+print(f"\nPredicted Year 4: {lo:.2f} – {hi:.2f}  (most likely around {mid:.2f})")
